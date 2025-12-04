@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Birthday Memory Game 🎉</title>
+
+<style>
+    body {
+        margin: 0;
+        font-family: 'Comic Sans MS', sans-serif;
+        background: black;
+        overflow-x: hidden;
+        color: white;
+        text-align: center;
+    }
+
+    /* Snow */
+    #snow {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 5;
+    }
+
+    h1 {
+        margin-top: 30px;
+        font-size: 40px;
+        text-shadow: 2px 2px 10px white;
+    }
+
+    /* Spotify wrapper */
+    #spotifyWrapper {
+        width: 330px;
+        margin: 10px auto 25px;
+    }
+
+    /* GAME GRID - bigger cards, responsive */
+    #game {
+        width: 90%;
+        max-width: 420px;
+        margin: 25px auto;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+        z-index: 10;
+        position: relative;
+    }
+
+    .card {
+        width: 100%;
+        padding-top: 140%; /* taller cards */
+        position: relative;
+        cursor: pointer;
+        transform-style: preserve-3d;
+        transition: transform .5s;
+    }
+
+    .flip {
+        transform: rotateY(180deg);
+    }
+
+    .front, .back {
+        position: absolute;
+        top: 0; left: 0;
+        width: 100%;
+        height: 100%;
+        backface-visibility: hidden;
+        border-radius: 12px;
+    }
+
+    .front {
+        background: #ff3131;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 28px;
+        color: white;
+    }
+
+    .back img {
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+        object-fit: cover;
+    }
+
+    .back {
+        transform: rotateY(180deg);
+    }
+
+    #winMessage {
+        display: none;
+        position: fixed;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(255, 255, 255, 0.1);
+        padding: 40px;
+        border-radius: 20px;
+        font-size: 35px;
+        color: white;
+        text-shadow: 3px 3px 5px black;
+        z-index: 20;
+        border: 2px solid white;
+    }
+</style>
+</head>
+
+<body>
+
+<canvas id="snow"></canvas>
+
+<h1>🎄 De Thaifouette a Dubaifouette, rien ne t'arrete 🎉</h1>
+
+<!-- AUTOPLAY MP3 (fake autoplay) -->
+<audio id="bgMusic" loop>
+  <source src="https://files.catbox.moe/b4sxrg.mp3" type="audio/mpeg">
+</audio>
+
+<!-- SPOTIFY PLAYER -->
+<div id="spotifyWrapper">
+    <iframe style="border-radius:12px" 
+        id="spotifyPlayer"
+        src="https://open.spotify.com/embed/track/0XkGuccSfq43beHberZYKz?utm_source=generator"
+        width="100%" height="152" frameBorder="0" 
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        loading="lazy">
+    </iframe>
+</div>
+
+<div id="game"></div>
+
+<div id="winMessage">
+    🎉 HAPPY BIRTHDAY! 🎂<br>
+    Tu as matcher l'unmatchable! 😂
+</div>
+
+<script>
+/* ----------------------- SNOW EFFECT ----------------------- */
+const canvas = document.getElementById("snow");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let snowflakes = [];
+for (let i = 0; i < 100; i++) {
+    snowflakes.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 3 + 1,
+        d: Math.random() + 1
+    });
+}
+
+function drawSnow() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "white";
+    snowflakes.forEach(flake => {
+        ctx.beginPath();
+        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    updateSnow();
+}
+
+function updateSnow() {
+    snowflakes.forEach(flake => {
+        flake.y += flake.d;
+        if (flake.y > canvas.height) {
+            flake.y = 0;
+            flake.x = Math.random() * canvas.width;
+        }
+    });
+}
+
+setInterval(drawSnow, 30);
+
+/* ----------------------- GAME LOGIC ----------------------- */
+const gameBoard = document.getElementById("game");
+let images = ["1.png", "2.png", "3.png"];
+let deck = [...images, ...images];
+deck.sort(() => Math.random() - 0.5);
+
+let firstCard = null;
+let lockBoard = false;
+let matches = 0;
+let bgMusicStarted = false;
+
+deck.forEach(img => {
+    const card = document.createElement("div");
+    card.classList.add("card");
+    card.innerHTML = `
+        <div class="front">🎁</div>
+        <div class="back"><img src="${img}" /></div>
+    `;
+    gameBoard.appendChild(card);
+
+    card.addEventListener("click", () => {
+        // Fake autoplay: play bg music once a user interacts
+        if (!bgMusicStarted) {
+            document.getElementById("bgMusic").play();
+            bgMusicStarted = true;
+            // Scroll to Spotify section
+            document.getElementById("spotifyWrapper").scrollIntoView({ behavior: "smooth" });
+        }
+
+        if (lockBoard || card.classList.contains("flip")) return;
+        card.classList.add("flip");
+
+        if (!firstCard) {
+            firstCard = card;
+        } else {
+            if (
+                firstCard.querySelector("img").src ===
+                card.querySelector("img").src
+            ) {
+                matches++;
+                firstCard = null;
+
+                if (matches === 3) {
+                    setTimeout(() => {
+                        document.getElementById("winMessage").style.display = "block";
+                        confetti();
+                    }, 500);
+                }
+
+            } else {
+                lockBoard = true;
+                setTimeout(() => {
+                    card.classList.remove("flip");
+                    firstCard.classList.remove("flip");
+                    firstCard = null;
+                    lockBoard = false;
+                }, 900);
+            }
+        }
+    });
+});
+
+/* ----------------------- CONFETTI ----------------------- */
+function confetti() {
+    for (let i = 0; i < 50; i++) {
+        const div = document.createElement("div");
+        div.style.position = "fixed";
+        div.style.left = Math.random() * window.innerWidth + "px";
+        div.style.top = "-20px";
+        div.style.fontSize = "25px";
+        div.style.color = ["red","green","yellow","white"][Math.floor(Math.random()*4)];
+        div.innerHTML = "⭐";
+        div.style.animation = "fall 2s linear";
+        document.body.appendChild(div);
+
+        setTimeout(() => div.remove(), 2000);
+    }
+}
+
+document.body.insertAdjacentHTML("beforeend", `
+<style>
+@keyframes fall {
+    to { transform: translateY(120vh) rotate(360deg); }
+}
+</style>
+`);
+</script>
+
+</body>
+</html>
